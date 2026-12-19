@@ -30,6 +30,15 @@ for (let i = 1; i <= 6; i++) {
     ),
   );
 }
+await page.selectOption(
+  '[aria-label="Testserver"]',
+  "https://fra.speedtest.clouvider.net/backend",
+);
+await page.reload();
+assert.equal(
+  await page.locator('[aria-label="Testserver"]').inputValue(),
+  "https://fra.speedtest.clouvider.net/backend",
+);
 await page.selectOption('[aria-label="Testmodus"]', process.env.MODE || "0");
 await page.selectOption('[aria-label="Testserver"]', "/measure");
 const session = await page.context().newCDPSession(page);
@@ -64,5 +73,11 @@ await page.reload();
 await page.locator("nav button").last().click();
 await page.getByText("Details", { exact: true }).click();
 await page.waitForSelector("text=Test abgeschlossen");
+await page.locator("nav button").nth(2).click();
+await page.locator(".rings button").nth(3).click();
+assert.equal(await page.locator(".rings button").count(), 8);
+assert.equal(await page.locator(".legend strong").count(), 6);
+await page.waitForTimeout(1200);
+await page.screenshot({ path: "/tmp/scores.png" });
 assert.deepEqual(errors, []);
 await b.close();

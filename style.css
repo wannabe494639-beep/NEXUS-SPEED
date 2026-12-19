@@ -942,3 +942,106 @@ a {
     font-size: 3.3cqw;
   }
 }
+.scorePanel {
+  align-items: center;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+}
+.rings button {
+  min-width: 0;
+  gap: 12px;
+  padding: 12px;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.rings button[aria-pressed="true"],
+.rings button:hover {
+  border-color: var(--rating);
+  background: color-mix(in srgb, var(--rating) 8%, #0a1424);
+  color: white;
+}
+.rings b {
+  flex: none;
+  color: var(--rating);
+  width: 56px;
+  height: 56px;
+  background: conic-gradient(var(--rating) var(--progress), #26364d 0);
+}
+.rings i {
+  width: 46px;
+  height: 46px;
+  font-size: 17px;
+}
+.rings span {
+  text-align: left;
+}
+.rings small,
+.legend small {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.rings small,
+.legend strong,
+.legend b {
+  color: var(--rating);
+}
+.explain {
+  margin-top: 12px;
+  border-left: 3px solid;
+  padding: 8px 14px;
+  line-height: 1.6;
+  color: #c2cde0;
+}
+.legend > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(296px, 100%), 1fr));
+  gap: 10px;
+}
+.legend > div > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  background: #0a1221;
+  border-radius: 12px;
+}
+.legend b {
+  min-width: 64px;
+  text-align: center;
+  padding: 5px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--rating) 11%, transparent);
+}
+.legend small {
+  color: #b4c3db;
+  font-size: 13px;
+}
+.legend p:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 950px) {
+  .scorePanel {
+    grid-template-columns: 1fr;
+  }
+  .scoreCards {
+    grid-row: 1;
+  }
+  .scorePanel svg {
+    height: 260px;
+  }
+}
+@media (max-width: 820px) {
+  .rings span {
+    text-align: center;
+  }
+  .rings button {
+    gap: 7px;
+    padding: 10px 4px;
+  }
+  .scorePanel,
+  .legend {
+    padding: 14px;
+  }
+}

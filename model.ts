@@ -8,13 +8,35 @@ export const modes = [
   "Stability Test",
   "Network Comparison",
 ];
-export const servers = ["/measure", "https://speed.cloudflare.com"];
-export const serverName = (s: string) =>
-  s === servers[0]
-    ? "Nexus Host"
-    : s === servers[1]
-      ? "Cloudflare"
-      : "Automatisch";
+// Public LibreSpeed nodes listed by librespeed.org/backend-servers/servers.php
+const endpoints = [
+  ["/measure", "Nexus Host", "Eigener Messserver"],
+  ["https://speed.cloudflare.com", "Cloudflare", "Cloudflare"],
+  [
+    "https://fra.speedtest.clouvider.net/backend",
+    "Frankfurt",
+    "Frankfurt · Clouvider",
+  ],
+  [
+    "https://speed.fs-it.systems/backend",
+    "Frankfurt FS",
+    "Frankfurt · FS IT-Systeme",
+  ],
+  [
+    "https://ams.speedtest.clouvider.net/backend",
+    "Amsterdam",
+    "Amsterdam · Clouvider",
+  ],
+  [
+    "https://lon.speedtest.clouvider.net/backend",
+    "London",
+    "London · Clouvider",
+  ],
+];
+export const servers = endpoints.map((x) => x[0]);
+export const serverName = (url: string, full = false) =>
+  endpoints.find((x) => x[0] === url)?.[full ? 2 : 1] ||
+  (url ? "Unbekannt" : "Automatisch");
 export type Point = {
   p?: number | null;
   progress?: number;
@@ -48,10 +70,69 @@ export function quant(a: number[], q = 0.5) {
   return x[Math.floor(i)] + (i % 1) * (x[Math.ceil(i)] - x[Math.floor(i)]);
 }
 const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
-export const grade = (n: number) =>
-  ["Critical", "Poor", "Moderate", "Good", "Excellent", "Outstanding"][
-    [30, 50, 70, 85, 95].filter((t) => n >= t).length
-  ];
+export const levels = [
+  {
+    min: 0,
+    name: "Kritisch",
+    en: "Critical",
+    color: "#ff596f",
+    hue: "Rot",
+    hint: "Starke Einschränkungen. Prüfe zuerst die Messdetails.",
+  },
+  {
+    min: 30,
+    name: "Schlecht",
+    en: "Poor",
+    color: "#ff9946",
+    hue: "Orange",
+    hint: "Deutliche Schwächen. Störungen sind wahrscheinlich.",
+  },
+  {
+    min: 50,
+    name: "Mittelmäßig",
+    en: "Moderate",
+    color: "#ffda54",
+    hue: "Gelb",
+    hint: "Für einfache Aufgaben ausreichend, wenig Reserve.",
+  },
+  {
+    min: 70,
+    name: "Gut",
+    en: "Good",
+    color: "#4ce593",
+    hue: "Grün",
+    hint: "Für die meisten Anwendungen gut geeignet.",
+  },
+  {
+    min: 85,
+    name: "Sehr gut",
+    en: "Excellent",
+    color: "#32dfff",
+    hue: "Türkis",
+    hint: "Auch für anspruchsvolle Nutzung gut geeignet.",
+  },
+  {
+    min: 95,
+    name: "Hervorragend",
+    en: "Outstanding",
+    color: "#c299ff",
+    hue: "Violett",
+    hint: "Spitzenwert in dieser Kategorie.",
+  },
+];
+export const missing = {
+  min: -1,
+  name: "Nicht gemessen",
+  en: "—",
+  color: "#9baac0",
+  hue: "Grau",
+  hint: "Für diese Bewertung fehlen Messdaten.",
+};
+export const level = (n: number) =>
+  Number.isFinite(n)
+    ? (levels.findLast((l) => l.min <= n) ?? missing)
+    : missing;
+export const grade = (n: number) => level(n).en;
 export function stats(events: Point[]) {
   const all = events.filter((e) => "p" in e),
     pings = all.filter((e) => e.p != null),

@@ -30,7 +30,13 @@ import "@fontsource-variable/inter";
 import "@fontsource/orbitron/900.css";
 import "./style.css";
 const android = location.hostname === "appassets.androidplatform.net";
-const choices = android ? [servers[1]] : ["", ...servers];
+const candidates = android ? servers.slice(1) : servers;
+const choices = ["", ...candidates];
+const initialServer = choices.includes(localStorage.nexusServer)
+  ? localStorage.nexusServer
+  : android
+    ? servers[1]
+    : "";
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const headings = [
   "Speedtest",
@@ -50,7 +56,7 @@ function App() {
   const [page, P] = useState(0),
     [mode, M] = useState(1),
     [minutes, N] = useState(1),
-    [server, S] = useState(choices[0]),
+    [server, S] = useState(initialServer),
     [config, C] = useState(JSON.parse(localStorage.config || "{}")),
     [run, R] = useState<Run>(),
     [runs, H] = useState<Run[]>([]),
@@ -139,9 +145,10 @@ function App() {
       }
       R({ ...r });
     };
-    w.postMessage({ mode, minutes, servers: server ? [server] : servers });
+    w.postMessage({ mode, minutes, servers: server ? [server] : candidates });
   }
   const changeServer = (url: string) => {
+    localStorage.nexusServer = url;
     S(url);
     R(undefined);
     F([]);
@@ -322,7 +329,7 @@ function App() {
                       {i
                         ? choices.map((k) => (
                             <option key={k} value={k}>
-                              {serverName(k)}
+                              {serverName(k, true)}
                             </option>
                           ))
                         : modes.map((k, j) => (
@@ -548,8 +555,19 @@ function App() {
                   </p>
                 ))}
               <p>
+                Die Automatik vergleicht die HTTP-Latenz aller verfügbaren
+                Server. Cloudflare, Clouvider und FS IT-Systeme erhalten dabei
+                die öffentliche IP. Bei manueller Wahl wird nur der ausgewählte
+                Messserver geprüft.
+              </p>
+              <p>
                 {results
-                  .map((r) => serverName(r.url) + " " + fmt(r.p) + " ms")
+                  .map(
+                    (r) =>
+                      serverName(r.url, true) +
+                      " · " +
+                      (r.p == null ? "nicht erreichbar" : fmt(r.p) + " ms"),
+                  )
                   .join(" · ")}
               </p>
               <p>
@@ -559,8 +577,8 @@ function App() {
                 {fmt(duration * (mode === 5 ? 1.25 : 2.5))} GB bei 10 Gbit/s je
                 Richtung, zuzüglich Nachlauf.{" "}
                 {android
-                  ? "Android misst über Cloudflare. Bei mobilen Daten auf das Datenvolumen achten."
-                  : "Automatik prüft Nexus Host und Cloudflare. Auf localhost wird Cloudflare bevorzugt."}
+                  ? "Android nutzt den gewählten Internetserver. Bei mobilen Daten auf das Datenvolumen achten."
+                  : "Die Automatik bevorzugt auf localhost einen externen Messserver."}
               </p>
               <p>
                 HTTP-Laufzeiten inklusive Browser und Server. Paketverlust ist
@@ -627,10 +645,10 @@ function App() {
               ))}
             </select>
             <p>
-              {android
-                ? "Messserver für Android."
-                : "Die Automatik vergleicht beide Endpunkte."}{" "}
-              Cloudflare erhält dabei die öffentliche IP.
+              Die Automatik vergleicht Cloudflare und vier LibreSpeed-Server
+              {android ? "" : " sowie Nexus Host"}. Jeder kontaktierte Betreiber
+              sieht die öffentliche IP. Bei manueller Wahl wird nur ein
+              Messserver kontaktiert.
             </p>
             <select
               disabled={busy}
@@ -639,7 +657,7 @@ function App() {
             >
               {choices.map((k) => (
                 <option key={k} value={k}>
-                  {serverName(k)}
+                  {serverName(k, true)}
                 </option>
               ))}
             </select>

@@ -10,6 +10,10 @@ npm start
 
 Der Server liefert unter http://localhost:3000 die Oberfläche und die Messrouten aus. PORT ändert den Port. Für eine Installation außerhalb von localhost HTTPS verwenden. Der statische Build allein enthält kein Backend. Der Service Worker speichert nur die Oberfläche und statische Assets. Messungen benötigen eine Verbindung.
 
+## Auswertung
+
+Die Ringfüllung zeigt den Score in Punkten. Rot bedeutet kritisch (0–29), Orange schlecht (30–49), Gelb mittelmäßig (50–69), Grün gut (70–84), Türkis sehr gut (85–94) und Violett hervorragend (95–100). Grau kennzeichnet fehlende Messwerte. Tippen auf einen Ring zeigt die Grundlage seiner Bewertung.
+
 ## Messverfahren
 
 - Der Worker vergleicht den Median dreier leerer HTTP-Antworten pro Kandidat. Die Automatik bevorzugt auf localhost den externen Dienst. Bei Ausfall kann sie auf den lokalen Rechner zurückfallen. Eine Messung zum selben Rechner oder im LAN erlaubt keine Aussage über den Internetzugang. Beim Betrieb hinter einem Proxy gehören dessen Limits zum Messergebnis.
@@ -22,7 +26,7 @@ Der Server liefert unter http://localhost:3000 die Oberfläche und die Messroute
 
 ## Datenschutz
 
-IndexedDB enthält abgeschlossene Messreihen und Profilkopien. Einzelne Tests lassen sich im Verlauf löschen. Das aktuelle Profil, Bildwahl und Regionspräferenz liegen in localStorage. Zum vollständigen Entfernen die Websitedaten im Browser löschen. JSON-Exporte enthalten Profilangaben. Externe Dienste sehen wie bei jedem HTTP-Aufruf die öffentliche IP und können eigene Protokolle führen. Automatik und Cloudflare-Auswahl kontaktieren speed.cloudflare.com. Für ausschließlich eigene Messungen Nexus Host manuell wählen. AWS, Steam, ipify, ipwho.is sowie Google und Cloudflare DNS werden nur über entsprechende Funktionen angesprochen. Verfügbarkeit, CORS und Drittdienstlimits können die Funktionen einschränken.
+IndexedDB enthält abgeschlossene Messreihen und Profilkopien. Einzelne Tests lassen sich im Verlauf löschen. Das aktuelle Profil, Bildwahl und Regionspräferenz liegen in localStorage. Zum vollständigen Entfernen die Websitedaten im Browser löschen. JSON-Exporte enthalten Profilangaben. Externe Dienste sehen wie bei jedem HTTP-Aufruf die öffentliche IP und können eigene Protokolle führen. Die Automatik prüft Cloudflare und vier [LibreSpeed-Server](https://librespeed.org/backend-servers/servers.php) von Clouvider in Frankfurt, Amsterdam und London sowie FS IT-Systeme in Frankfurt. Auf der Webversion kommt Nexus Host hinzu. Die manuelle Auswahl bleibt lokal gespeichert und kontaktiert nur den gewählten Messserver. Für ausschließlich eigene Messungen Nexus Host manuell wählen. AWS, Steam, ipify, ipwho.is sowie Google und Cloudflare DNS werden nur über entsprechende Funktionen angesprochen. Verfügbarkeit, CORS und Drittdienstlimits können die Funktionen einschränken.
 
 ## Tests
 
@@ -38,6 +42,6 @@ check.mjs verwendet ein frisches Chromium-Profil und echte lokale Übertragungen
 
 ## Android ab 8.0
 
-Die signierte APK unter releases/v1.0.2 enthält die Weboberfläche und erfordert ein aktuelles Android System WebView. Die Android-App misst über Cloudflare, das die öffentliche IP erhält. Auf das mobile Datenvolumen achten. Ein eigener Node-Server entfällt. Ausdrucke und Exporte verwenden die Android-Systemdialoge.
+Die signierte APK unter releases/v1.0.3 enthält die Weboberfläche und erfordert ein aktuelles Android System WebView. Die Android-App verwendet standardmäßig Cloudflare. Weitere Messserver und die Automatik sind über Testserver auswählbar. Auf das mobile Datenvolumen achten. Ein eigener Node-Server entfällt. Ausdrucke und Exporte verwenden die Android-Systemdialoge.
 
 Zum Eigenbau Node 24, JDK 21, Android SDK Platform 35, Build Tools 35.0.0 und zip installieren. Nach npm ci mit gesetzten Umgebungsvariablen ANDROID_HOME, KEYSTORE (eigene Signaturdatei) und KEY_PASS (Passwort) bash android/build.sh ausführen. Updates erfordern dieselbe Signatur und einen höheren versionCode.

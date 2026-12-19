@@ -18,9 +18,27 @@ function enter(name, duration) {
   phaseDuration = duration;
   send({});
 }
-async function request(size, body, timeout = 5000, advance = null) {
-  const u =
-    server + (body ? "/__up?" : "/__down?bytes=" + size + "&") + "t=" + time();
+const isLibre = (url) => url.endsWith("/backend");
+let counter = 0;
+function endpoint(url, size, upload) {
+  const suffix = "t=" + time() + "-" + ++counter;
+  if (isLibre(url)) {
+    const path =
+      upload || size === 0
+        ? "empty.php?cors=true&"
+        : "garbage.php?cors=true&ckSize=" + size / 1048576 + "&";
+    return url + "/" + path + suffix;
+  }
+  return url + (upload ? "/__up?" : "/__down?bytes=" + size + "&") + suffix;
+}
+async function request(
+  size,
+  body,
+  timeout = 5000,
+  advance = null,
+  until = Infinity,
+) {
+  const u = endpoint(server, size, !!body);
   // Same-origin upload progress is available without a CORS preflight.
   if (body && server.startsWith("/")) {
     return new Promise((resolve, reject) => {
@@ -51,7 +69,8 @@ async function request(size, body, timeout = 5000, advance = null) {
   });
   if (!res.ok) throw Error(res.status);
   if (body) {
-    await res.text();
+    const reply = await res.text();
+    if (isLibre(server) && reply.trim()) throw Error("Upload");
     advance(size);
   } else {
     let n = 0;
@@ -62,8 +81,18 @@ async function request(size, body, timeout = 5000, advance = null) {
       if (done) break;
       n += value.length;
       advance?.(value.length);
+      // LibreSpeed downloads use whole MiB blocks. Stop a slow stream at the phase boundary.
+      if (isLibre(server) && size && time() >= until && n < size) {
+        if (res.headers.get("content-type")?.includes("html"))
+          throw Error("Antwort");
+        await reader.cancel();
+        return;
+      }
     }
-    if (n !== size || res.headers.get("content-type")?.includes("html"))
+    if (
+      n !== size ||
+      (size > 0 && res.headers.get("content-type")?.includes("html"))
+    )
       throw Error("Antwort");
   }
 }
@@ -115,6 +144,8 @@ async function load(key, seconds) {
     let size = upload ? 32768 : 131072,
       body;
     while (time() < until) {
+      if (!upload && isLibre(server))
+        size = Math.ceil(size / 1048576) * 1048576;
       if (upload && body?.length !== size) {
         body = new Uint8Array(size);
         for (let i = 0; i < size; i += 65536)
@@ -122,10 +153,18 @@ async function load(key, seconds) {
       }
       let t = time();
       try {
-        await request(size, body, 12000, (n) => {
-          total += n;
-          bytes += n;
-        });
+        await request(
+          size,
+          body,
+          isLibre(server) && !upload
+            ? Math.max(12000, until - time() + 2500)
+            : 12000,
+          (n) => {
+            total += n;
+            bytes += n;
+          },
+          until,
+        );
         const factor = Math.min(
           12,
           Math.max(0.25, (upload ? 940 : 1550) / (time() - t)),
@@ -199,7 +238,7 @@ onmessage = async ({ data: { mode, minutes, servers } }) => {
         for (let i = 0; i < 3; i++) {
           const t = time();
           try {
-            const r = await fetch(url + "/__down?bytes=0&t=" + t, {
+            const r = await fetch(endpoint(url, 0, false), {
               cache: "no-store",
               credentials: "omit",
               signal: AbortSignal.timeout(2200),
@@ -216,17 +255,16 @@ onmessage = async ({ data: { mode, minutes, servers } }) => {
         };
       }),
     );
-    server = results
+    const reachable = results
       .filter((s) => s.p != null)
-      .sort((a, b) => a.p - b.p)[0]?.url;
+      .sort((a, b) => a.p - b.p);
+    server = reachable[0]?.url;
     // A loopback host cannot measure the Internet access link.
     if (
       ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) &&
       servers.length > 1
     ) {
-      server =
-        results.find((s) => s.p != null && s.url.startsWith("https:"))?.url ||
-        server;
+      server = reachable.find((s) => s.url.startsWith("https:"))?.url || server;
     }
     send({ results });
     if (!server) throw Error("Kein Messserver erreichbar.");

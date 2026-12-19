@@ -64,3 +64,31 @@ test("Aufwärmphase bleibt draußen, echte Nullintervalle zählen", () => {
   ]);
   assert.deepEqual(s.d.samples, [0, 12]);
 });
+import { level, missing, servers, serverName } from "./model.ts";
+test("Farben und Grenzwerte der Score-Ringe", () => {
+  assert.equal(level(NaN), missing);
+  assert.deepEqual(
+    [0, 29, 30, 49, 50, 69, 70, 84, 85, 94, 95, 100].map((n) => level(n).hue),
+    [
+      "Rot",
+      "Rot",
+      "Orange",
+      "Orange",
+      "Gelb",
+      "Gelb",
+      "Grün",
+      "Grün",
+      "Türkis",
+      "Türkis",
+      "Violett",
+      "Violett",
+    ],
+  );
+  assert.equal(level(30).name, "Schlecht");
+});
+test("Alle Internetserver eindeutig benannt", () => {
+  assert.equal(
+    new Set(servers.slice(1).map((s) => serverName(s, true))).size,
+    5,
+  );
+});

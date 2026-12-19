@@ -1,5 +1,16 @@
 import React, { useState } from "react";
-import { Stats, Run, fmt, advice, modes, serverName, stats } from "./model";
+import {
+  levels,
+  level,
+  missing,
+  Stats,
+  Run,
+  fmt,
+  advice,
+  modes,
+  serverName,
+  stats,
+} from "./model";
 import { Router, Wifi, Monitor, Globe, ArrowRight } from "lucide-react";
 const guides = {
   "FRITZ!Box":
@@ -322,6 +333,17 @@ export function Scores({ s, c }) {
   const [index, A] = useState(0),
     [q, Q] = useState("");
   const entries = Object.entries(s.scores) as [string, number][];
+  const selected = level(entries[index][1]);
+  const factors = [
+    "Mittelwert der sechs Hauptwerte ohne Competitive.",
+    "Ping, Jitter, Latenzspitzen, Lastanstieg und HTTP-Fehler.",
+    "Upload, Schwankungen der Datenrate und HTTP-Fehler.",
+    "100 Mbit/s im Download ergeben 100 Punkte.",
+    "20 Mbit/s im Upload ergeben 100 Punkte.",
+    "Jitter, Latenzspitzen und fehlgeschlagene Anfragen.",
+    "Je niedriger der Ping ohne Last, desto höher der Wert.",
+    "Gaming mit strengerer Gewichtung der Verzögerungen.",
+  ];
   const pt = (i, r) =>
     [
       140 + r * Math.sin((i * Math.PI) / 4),
@@ -343,7 +365,7 @@ export function Scores({ s, c }) {
   return (
     <>
       <h1>Network Score</h1>
-      <section className="split">
+      <section className="split scorePanel">
         <div>
           <svg viewBox="0 0 280 280">
             {[25, 50, 75, 100].map((r) => (
@@ -368,7 +390,7 @@ export function Scores({ s, c }) {
                 />
                 <text
                   transform={"translate(" + pt(i, 115) + ")"}
-                  fill={index === i ? "cyan" : "white"}
+                  fill={index === i ? selected.color : "white"}
                   textAnchor="middle"
                   fontSize="10"
                 >
@@ -377,28 +399,81 @@ export function Scores({ s, c }) {
               </g>
             ))}
           </svg>
-          <center>
-            {entries[index][0]} · {fmt(entries[index][1])} / 100
+          <center style={{ color: selected.color }}>
+            {entries[index][0]} · {fmt(entries[index][1])} / 100 ·{" "}
+            {selected.name}
           </center>
         </div>
-        <div className="rings">
-          {entries.map(([k, v], i) => (
-            <button onClick={() => A(i)} key={k}>
-              <b
-                style={
-                  {
-                    "--progress": (v || 0) + "%",
-                    background:
-                      "conic-gradient(cyan var(--progress),#26364d 0)",
-                  } as React.CSSProperties
-                }
-              >
-                <i>{fmt(v)}</i>
+        <div className="scoreCards">
+          <div className="rings">
+            {entries.map(([k, v], i) => {
+              const rating = level(v);
+              return (
+                <button
+                  key={k}
+                  aria-pressed={i === index}
+                  onClick={() => A(i)}
+                  style={{ "--rating": rating.color } as React.CSSProperties}
+                >
+                  <b
+                    style={
+                      { "--progress": (v || 0) + "%" } as React.CSSProperties
+                    }
+                  >
+                    <i>{fmt(v)}</i>
+                  </b>
+                  <span>
+                    {k}
+                    <small>{rating.name}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div
+            className="explain"
+            aria-live="polite"
+            style={{ borderColor: selected.color }}
+          >
+            <strong style={{ color: selected.color }}>
+              {entries[index][0]} · {selected.name}
+            </strong>
+            <div>
+              {selected === missing
+                ? selected.hint + " Starte den Standardtest."
+                : factors[index]}
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="legend">
+        <h2>Was bedeuten die Farben?</h2>
+        <p>
+          Jeder Ring zeigt Punkte von 0 bis 100. Je voller der Ring, desto
+          besser. Tippe auf einen Ring, um mehr zu erfahren.
+        </p>
+        <div>
+          {levels.map((l, i) => (
+            <div
+              key={l.min}
+              style={{ "--rating": l.color } as React.CSSProperties}
+            >
+              <b>
+                {l.min}–{(levels[i + 1]?.min ?? 101) - 1}
               </b>
-              {k}
-            </button>
+              <span>
+                <strong>
+                  {l.hue} · {l.name}
+                </strong>
+                <small>{l.hint}</small>
+              </span>
+            </div>
           ))}
         </div>
+        <p>
+          Grau · Für diese Kategorie fehlen Messdaten. Ein leerer grauer Ring
+          zählt nicht als null Punkte.
+        </p>
       </section>
       <section>
         <h2>Netzwerkassistent</h2>
