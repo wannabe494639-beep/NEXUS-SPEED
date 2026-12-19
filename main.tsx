@@ -155,10 +155,39 @@ function App() {
       F([]);
     }
   };
-  const current = (key) =>
-    busy && phase === key
-      ? events.findLast((e) => e.phase === key && e.rate)?.rate
-      : s[key];
+  const current = (key: string) => {
+    if (!busy || phase !== key) return s[key];
+    const samples = events
+      .filter(
+        (e) =>
+          e.phase === key &&
+          e.round === last?.round &&
+          (e.rate != null || e.mean != null),
+      )
+      .slice(-3);
+    return (
+      samples.at(-1)?.mean ??
+      samples.reduce((sum, e) => sum + e.rate * e.dt, 0) /
+        samples.reduce((sum, e) => sum + e.dt, 0)
+    );
+  };
+  const stages = [3, 6].includes(mode)
+    ? ["idle"]
+    : mode === 5
+      ? ["idle", "up"]
+      : ["idle", "down", "up"];
+  const stage = stages.indexOf(phase);
+  const progress = run?.done
+    ? 100
+    : stage < 0
+      ? 0
+      : Math.min(
+          99,
+          Math.floor(
+            (100 * (last.round - 1 + (last.progress || 0))) /
+              (mode === 2 ? 3 : 1),
+          ),
+        );
   const isPing = busy ? phase === "idle" : run && [3, 6].includes(run.mode);
   const value = busy
     ? isPing
@@ -246,7 +275,7 @@ function App() {
               <span className="status">
                 <i style={{ background: online ? "" : "red" }} />
                 {busy
-                  ? "Messung läuft"
+                  ? phases[phase] + " · " + progress + " %"
                   : !online
                     ? "Offline"
                     : run?.done
@@ -254,7 +283,22 @@ function App() {
                       : "System bereit"}
               </span>
             </div>
-            <section className="hero">
+            <section
+              className={`hero ${busy ? "testing " + phase : run?.done ? "finished" : ""}`}
+            >
+              {busy && (
+                <div className="streams" aria-hidden="true">
+                  {Array.from({ length: 10 }, (_, i) => (
+                    <i
+                      key={i}
+                      style={{
+                        top: 40 + (i % 5) * 6 + "%",
+                        animationDelay: -i * 0.37 + "s",
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
               <Waves running={busy} />
               <div className="controls">
                 {[0, 1].map((i) => (
@@ -292,7 +336,7 @@ function App() {
               </div>
               <Dial
                 running={busy}
-                value={value || 0}
+                value={Number.isFinite(value) ? value : 0}
                 start={start}
                 label={
                   busy
@@ -311,8 +355,18 @@ function App() {
               <div className="estimate">
                 {busy ? (
                   <>
-                    {fmt(last?.t / 1000)} s · {fmt(last?.bytes / 1e6)} MB ·{" "}
+                    {fmt((last?.t || 0) / 1000)} s ·{" "}
+                    {fmt((last?.bytes || 0) / 1e6)} MB ·{" "}
                     {serverName(last?.server)}
+                  </>
+                ) : run?.done && mode !== 6 ? (
+                  <>
+                    <Check />{" "}
+                    {isPing
+                      ? "Median ohne Last"
+                      : run.mode === 5
+                        ? "Mittlerer Upload"
+                        : "Mittlerer Download"}
                   </>
                 ) : mode === 6 ? (
                   <select
@@ -335,6 +389,46 @@ function App() {
                 )}
               </div>
             </section>
+            {(busy || run?.done) && (
+              <section
+                className={"journey " + (busy ? "" : "complete")}
+                aria-label="Messfortschritt"
+              >
+                <div className="steps">
+                  {stages.map((k, i) => (
+                    <span
+                      key={k}
+                      className={
+                        run?.done || stage > i
+                          ? "passed"
+                          : stage === i
+                            ? "now"
+                            : ""
+                      }
+                    >
+                      {run?.done || stage > i ? "✓ " : ""}
+                      {k === "idle" ? "Ping" : phases[k]}
+                    </span>
+                  ))}
+                  <b>{progress} %</b>
+                </div>
+                <div
+                  className="rail"
+                  role="progressbar"
+                  aria-valuenow={progress}
+                >
+                  <i style={{ transform: "scaleX(" + progress / 100 + ")" }} />
+                </div>
+                {run?.done && (
+                  <div className="summary">
+                    {" "}
+                    {fmt(last.t / 1000)} s · {fmt(last.bytes / 1e6)} MB ·{" "}
+                    {serverName(last.server)}{" "}
+                    <button onClick={() => P(2)}>Auswertung →</button>
+                  </div>
+                )}
+              </section>
+            )}
             <div className="metrics">
               {["Download", "Upload", "Ping", "Jitter"].map((name, i) => {
                 const Icon = [ArrowDown, ArrowUp, Activity, AudioLines][i],
@@ -342,7 +436,7 @@ function App() {
                   v = [
                     current("down"),
                     current("up"),
-                    busy ? s.pings.at(-1)?.p : s.ping,
+                    busy && phase === "idle" ? s.pings.at(-1)?.p : s.ping,
                     s.jitter,
                   ][i],
                   data = [
@@ -354,6 +448,11 @@ function App() {
                 return (
                   <section
                     key={name}
+                    className={
+                      busy && ["down", "up", "idle", "idle"][i] === phase
+                        ? "measuring"
+                        : ""
+                    }
                     style={{ "--accent": color } as React.CSSProperties}
                   >
                     <div className="metricName">
@@ -421,6 +520,17 @@ function App() {
                 Letzter Ping · {fmt(s.pings.at(-1)?.p)} ms　 Stabilität ·{" "}
                 {fmt(s.scores.Stabilität)} / 100
               </p>
+              {events
+                .filter((e) => e.measured != null)
+                .map((e, i) => (
+                  <p key={i}>
+                    {phases[e.phase]} · {fmt(e.measured / 1e6, 2)} MB in{" "}
+                    {fmt(e.dt / 1000, 2)} s ·{" "}
+                    {e.steady
+                      ? "Messfenster unter Last"
+                      : "Gesamte Übertragung"}
+                  </p>
+                ))}
               {run?.mode === 2 &&
                 [1, 2, 3].map((i) => (
                   <p key={i}>
@@ -447,7 +557,10 @@ function App() {
                 Mbit/s. Schnellere Anschlüsse können wesentlich mehr Daten
                 übertragen, bis zu ca.{" "}
                 {fmt(duration * (mode === 5 ? 1.25 : 2.5))} GB bei 10 Gbit/s je
-                Richtung, zuzüglich Nachlauf. {" "}{android ? "Android misst über Cloudflare. Bei mobilen Daten auf das Datenvolumen achten." : "Automatik prüft Nexus Host und Cloudflare. Auf localhost wird Cloudflare bevorzugt."}
+                Richtung, zuzüglich Nachlauf.{" "}
+                {android
+                  ? "Android misst über Cloudflare. Bei mobilen Daten auf das Datenvolumen achten."
+                  : "Automatik prüft Nexus Host und Cloudflare. Auf localhost wird Cloudflare bevorzugt."}
               </p>
               <p>
                 HTTP-Laufzeiten inklusive Browser und Server. Paketverlust ist
@@ -514,8 +627,10 @@ function App() {
               ))}
             </select>
             <p>
-              {android ? "Messserver für Android." : "Die Automatik vergleicht beide Endpunkte."} Cloudflare
-              erhält dabei die öffentliche IP.
+              {android
+                ? "Messserver für Android."
+                : "Die Automatik vergleicht beide Endpunkte."}{" "}
+              Cloudflare erhält dabei die öffentliche IP.
             </p>
             <select
               disabled={busy}
@@ -544,4 +659,5 @@ function App() {
   );
 }
 createRoot(document.querySelector("#root")).render(<App />);
-if (!android && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+if (!android && "serviceWorker" in navigator)
+  navigator.serviceWorker.register("/sw.js");

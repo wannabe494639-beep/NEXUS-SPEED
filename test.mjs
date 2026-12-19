@@ -45,3 +45,22 @@ test("Zeitgewichteter Durchsatz und unabhängige Gaming-Eignung", () => {
   assert.equal(s.down, 125);
   assert.equal(s.game(), stats(idle).game());
 });
+test("Jitter überbrückt weder Messausfälle noch getrennte Durchgänge", () => {
+  const series = [
+    { p: 10, round: 1 },
+    { p: 11, round: 1 },
+    { p: null, round: 1 },
+    { p: 50, round: 1 },
+    { p: 100, round: 2 },
+    { p: 103, round: 2 },
+  ].map((e) => ({ ...e, phase: "idle" }));
+  assert.equal(stats(series).jitter, 2);
+});
+test("Aufwärmphase bleibt draußen, echte Nullintervalle zählen", () => {
+  const s = stats([
+    { phase: "down", rate: 999, warmup: true },
+    { phase: "down", rate: 0 },
+    { phase: "down", rate: 12 },
+  ]);
+  assert.deepEqual(s.d.samples, [0, 12]);
+});

@@ -6,7 +6,18 @@ let server,
   bytes = 0,
   errors = 0,
   probes = [],
-  round = 0;
+  round = 0,
+  phaseStart = 0,
+  phaseDuration = 0,
+  elapsed = 0,
+  roundDuration = 1;
+function enter(name, duration) {
+  elapsed = name === "idle" ? 0 : elapsed + phaseDuration;
+  phase = name;
+  phaseStart = time();
+  phaseDuration = duration;
+  send({});
+}
 async function request(size, body, timeout = 5000, advance = null) {
   const u =
     server + (body ? "/__up?" : "/__down?bytes=" + size + "&") + "t=" + time();
@@ -44,6 +55,7 @@ async function request(size, body, timeout = 5000, advance = null) {
     advance(size);
   } else {
     let n = 0;
+    if (!size && !res.body) return;
     const reader = res.body.getReader();
     while (true) {
       const { done, value } = await reader.read();
@@ -58,6 +70,9 @@ async function request(size, body, timeout = 5000, advance = null) {
 function send(data) {
   postMessage({
     phase,
+    progress: phaseDuration
+      ? (elapsed + Math.min(phaseDuration, time() - phaseStart)) / roundDuration
+      : 0,
     round,
     bytes,
     errors,
@@ -81,10 +96,9 @@ async function probe() {
   send({ p });
 }
 async function load(key, seconds) {
-  phase = key;
-  send({});
+  enter(key, seconds * 1000);
   const upload = key === "up",
-    begin = time(),
+    begin = phaseStart,
     until = begin + seconds * 1000;
   let total = 0,
     warm = 0,
@@ -93,8 +107,12 @@ async function load(key, seconds) {
     previous = 0,
     count = 0,
     active = true;
+  // Only streamed responses provide a byte count independent of request boundaries.
+  const warmup = Math.min(1500, seconds * 200);
+  let stopTime = 0,
+    stopBytes = 0;
   async function lane() {
-    let size = 32768,
+    let size = upload ? 32768 : 131072,
       body;
     while (time() < until) {
       if (upload && body?.length !== size) {
@@ -108,7 +126,10 @@ async function load(key, seconds) {
           total += n;
           bytes += n;
         });
-        const factor = Math.min(8, Math.max(0.25, 780 / (time() - t)));
+        const factor = Math.min(
+          12,
+          Math.max(0.25, (upload ? 940 : 1550) / (time() - t)),
+        );
         size = Math.max(
           16384,
           Math.min(
@@ -124,35 +145,48 @@ async function load(key, seconds) {
   }
   function sample() {
     let t = time();
-    if (t - begin < 650 && total > 0) {
+    if ((!upload || server.startsWith("/")) && t - begin < warmup) {
       warm = total;
       warmTime = t;
     }
-    if (total > previous && t - last >= 200) {
-      send({ rate: ((total - previous) * 0.008) / (t - last), dt: t - last });
+    if (t <= until) {
+      stopTime = t;
+      stopBytes = total;
+    }
+    if (t - last >= 350 && t <= until) {
+      send({
+        rate: ((total - previous) * 0.008) / (t - last),
+        dt: t - last,
+        warmup: t - begin < warmup,
+      });
       count++;
       previous = total;
       last = t;
     }
   }
-  const timer = setInterval(sample, 500);
+  const timer = setInterval(sample, 400);
   const monitor = (async () => {
     while (active) {
       await probe();
       await wait(140);
     }
   })();
-  await Promise.all(Array.from({ length: 4 }, lane));
+  await Promise.all(Array.from({ length: 5 }, lane));
   clearInterval(timer);
-  sample();
   active = false;
-  const dt = time() - warmTime;
+  // Include all acknowledged uploads, even when acknowledgements arrive in bursts.
+  const steady =
+    (!upload || server.startsWith("/")) &&
+    stopTime - warmTime >= 1200 &&
+    stopBytes > warm;
+  const dt = steady ? stopTime - warmTime : time() - begin;
+  const measured = steady ? stopBytes - warm : total;
   await monitor;
-  if (!count || total === warm || errors)
+  if (!count || !measured || errors)
     throw Error(
       "Übertragung unvollständig. Server wechseln oder Test wiederholen.",
     );
-  send({ mean: ((total - warm) * 0.008) / dt, dt });
+  send({ mean: (measured * 0.008) / dt, dt, measured, steady });
   await wait(450);
 }
 onmessage = async ({ data: { mode, minutes, servers } }) => {
@@ -198,12 +232,15 @@ onmessage = async ({ data: { mode, minutes, servers } }) => {
     if (!server) throw Error("Kein Messserver erreichbar.");
     for (round = 1; round <= (mode === 2 ? 3 : 1); round++) {
       probes = [];
-      phase = "idle";
-      const end =
-        time() +
-        (mode === 6
+      const duration =
+        mode === 6
           ? minutes * 60000
-          : [1100, 2300, 3600, 15000, 3500, 2500][mode] || 2500);
+          : [1100, 2300, 3600, 15000, 3500, 2500][mode] || 2500;
+      const up = [3, 7, 10, 0, 14, 30, 0, 7][mode],
+        down = mode === 5 ? 0 : up;
+      roundDuration = duration + 1000 * (down + up);
+      enter("idle", duration);
+      const end = phaseStart + duration;
       do {
         await probe();
         await wait(mode === 6 ? 800 : 120);
@@ -211,8 +248,8 @@ onmessage = async ({ data: { mode, minutes, servers } }) => {
       if (probes.filter((p) => p != null).length < 2)
         throw Error("Keine gültige Latenzmessung.");
       if (mode !== 3 && mode !== 6) {
-        if (mode !== 5) await load("down", [3, 7, 10, 0, 14][mode] || 7);
-        await load("up", [3, 7, 10, 0, 14, 30][mode] || 7);
+        if (down) await load("down", down);
+        await load("up", up);
       }
     }
     send({ done: true });

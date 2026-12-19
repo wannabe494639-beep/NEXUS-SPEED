@@ -17,6 +17,10 @@ export const serverName = (s: string) =>
       : "Automatisch";
 export type Point = {
   p?: number | null;
+  progress?: number;
+  warmup?: boolean;
+  measured?: number;
+  steady?: boolean;
   rate?: number;
   mean?: number;
   phase: string;
@@ -56,14 +60,25 @@ export function stats(events: Point[]) {
     pings.filter((e) => e.phase === key).map((e) => e.p!);
   const idle = values("idle"),
     ping = quant(idle),
-    jit = idle.slice(1).map((n, i) => Math.abs(n - idle[i])),
+    jit = all.flatMap((e, i) => {
+      const prev = all[i - 1];
+      return e.phase === "idle" &&
+        prev?.phase === "idle" &&
+        e.round === prev.round &&
+        e.p != null &&
+        prev.p != null
+        ? [Math.abs(e.p - prev.p)]
+        : [];
+    }),
     jitter = avg(jit);
   const pd = quant(values("down")),
     pu = quant(values("up")),
     bloat = Math.max(0, pd - ping, pu - ping);
   function speed(key: string) {
     const points = events.filter((e) => e.phase === key),
-      samples = points.filter((e) => e.rate != null).map((e) => e.rate!),
+      samples = points
+        .filter((e) => e.rate != null && !e.warmup)
+        .map((e) => e.rate!),
       means = points.filter((e) => e.mean != null);
     const mean = means.length
       ? means.reduce((s, e) => s + e.mean! * e.dt, 0) /

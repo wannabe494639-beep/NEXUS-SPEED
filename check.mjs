@@ -45,8 +45,12 @@ await page.click(".launch");
 await page.waitForSelector("text=Kein Messserver erreichbar.");
 await page.unroute("**/measure/**");
 await page.click(".launch");
+await page.waitForSelector(".testing.down");
+await page.waitForTimeout(1700);
+await page.screenshot({ path: "/tmp/active.png" });
 await page.waitForSelector("text=Test abgeschlossen", { timeout: 45000 });
-console.log(await page.innerText("main"));
+await page.screenshot({ path: "/tmp/done.png" });
+assert.equal(await page.locator(".rail").getAttribute("aria-valuenow"), "100");
 const numbers = await page.locator(".metricValue").allTextContents();
 for (const [i, target] of [20, 10].entries()) {
   const rate = parseFloat(numbers[i].replace(",", "."));

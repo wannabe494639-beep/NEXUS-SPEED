@@ -755,3 +755,190 @@ a {
     }
   }
 }
+.number {
+  font-size: 17cqw;
+}
+.waves {
+  animation: drift 8s ease-in-out infinite alternate;
+}
+.waves.live {
+  animation-duration: 3.6s;
+}
+@keyframes drift {
+  from {
+    transform: scale(1.05) translateY(-2%);
+  }
+  to {
+    transform: scale(1.13) translateY(3%);
+  }
+}
+.testing {
+  --signal: #36f1bf;
+}
+.testing.down {
+  --signal: #29daff;
+}
+.testing.up {
+  --signal: #bf8aff;
+}
+.testing .phase,
+.finished .phase {
+  font-weight: 720;
+  font-size: 3.1cqw;
+  letter-spacing: 1.4px;
+  color: var(--signal, #55deff);
+}
+.testing .launch {
+  background: #0b1528;
+  color: var(--signal);
+  border-color: var(--signal);
+  box-shadow: none;
+}
+.testing .number {
+  color: var(--signal);
+}
+.streams i {
+  position: absolute;
+  width: 8%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--signal));
+  animation: travel 1.9s linear infinite;
+}
+.streams i:nth-child(even) {
+  right: 0;
+  animation-name: returnWave;
+  background: linear-gradient(270deg, transparent, var(--signal));
+}
+.up .streams i {
+  animation-direction: reverse;
+}
+@keyframes travel {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(420%);
+    opacity: 0;
+  }
+}
+@keyframes returnWave {
+  0% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(-420%);
+    opacity: 0;
+  }
+}
+.lightweight .streams,
+.lightweight .glow {
+  display: none;
+}
+.lightweight .waves {
+  animation: none;
+}
+.journey {
+  padding: 15px 20px;
+  animation: show 0.3s ease;
+}
+.steps,
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  color: #99aac5;
+}
+.steps b,
+.now {
+  color: #39e5ff;
+  font-weight: 700;
+}
+.passed,
+.complete .steps b {
+  color: #47efc3;
+}
+.rail {
+  height: 5px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #21304a;
+  margin-top: 12px;
+}
+.rail i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #16f4d0, #21ceff, #a172ff);
+  transform-origin: left;
+  transition: transform 0.32s linear;
+}
+.complete .rail i {
+  background: #47efc3;
+}
+.summary {
+  margin-top: 13px;
+  flex-wrap: wrap;
+}
+.summary button {
+  font-size: 13px;
+  padding: 8px;
+  color: var(--cyan);
+}
+.metrics section {
+  transition:
+    border-color 0.28s,
+    box-shadow 0.3s;
+}
+.metrics .measuring {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 24px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.measuring .metricName i,
+.testing ~ .journey .now {
+  animation: beat 1.2s ease-in-out infinite alternate;
+}
+@keyframes beat {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+.finished + .journey {
+  animation: finish 0.7s ease;
+}
+@keyframes finish {
+  from {
+    box-shadow: 0 0 32px #2affc655;
+  }
+  to {
+    box-shadow: none;
+  }
+}
+@media (max-width: 540px) {
+  .journey {
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .steps,
+  .summary {
+    font-size: 12px;
+  }
+  .streams {
+    opacity: 0.55;
+  }
+  .testing .phase {
+    font-size: 3.3cqw;
+  }
+}

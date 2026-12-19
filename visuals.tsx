@@ -6,18 +6,11 @@ export function Waves({ running }) {
   useEffect(() => {
     const canvas = ref.current,
       ctx = canvas.getContext("2d");
-    let frame,
-      last = 0,
-      step = running ? 65 : 41;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    function draw(t) {
-      if (!reduce) frame = requestAnimationFrame(draw);
-      if (t - last < step && last) return;
-      last = t;
-      const before = performance.now(),
+    function draw() {
+      const t = 0,
         w = canvas.clientWidth,
         h = canvas.clientHeight,
-        r = Math.min(devicePixelRatio, 2);
+        r = Math.min(devicePixelRatio, 1.5);
       if (
         canvas.width !== Math.round(w * r) ||
         canvas.height !== Math.round(h * r)
@@ -71,12 +64,12 @@ export function Waves({ running }) {
         }
         ctx.restore();
       }
-      if (performance.now() - before > 16) step = 110;
     }
-    draw(0);
-    return () => cancelAnimationFrame(frame);
-  }, [running]);
-  return <canvas ref={ref} />;
+    const observer = new ResizeObserver(draw);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, []);
+  return <canvas ref={ref} className={running ? "waves live" : "waves"} />;
 }
 const p = (f, r) => {
   const a = ((148 + 244 * f) * Math.PI) / 180;
@@ -84,40 +77,54 @@ const p = (f, r) => {
 };
 const arc = (r) => "M" + p(0, r) + " A" + r + " " + r + " 0 1 1 " + p(1, r);
 export function Dial({ value, running, start, label, unit }) {
-  const [v, V] = useState(0);
+  const number = useRef<HTMLDivElement>(null),
+    needle = useRef<SVGGElement>(null),
+    trail = useRef<SVGPathElement>(null);
+  const position = useRef(0),
+    target = useRef(0);
+  const [max, setMax] = useState(1000);
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      V(value);
-      return;
-    }
-    let id,
-      begin = performance.now();
-    function frame(t) {
-      let x = Math.max(0, Math.min(1, (t - begin) / 330));
-      V(v + (value - v) * (1 - (1 - x) ** 3));
-      if (x < 1) id = requestAnimationFrame(frame);
-    }
-    id = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(id);
-  }, [value]);
-  const max =
-    v > 5000
-      ? 10000
-      : v > 1000
-        ? 5000
-        : v > 0 && v < 80 && running
-          ? 100
-          : 1000;
+    target.current = value;
+    if (!value && !running) setMax(1000);
+    else if (value > max) setMax(value > 5000 ? 10000 : 5000);
+  }, [value, running, max]);
   const ticks = [0, 0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1].map(
     (n) => n * max,
   );
-  let k = ticks.findIndex((n) => n >= v),
-    f =
-      k === 0
-        ? 0
-        : k < 0
-          ? 1
-          : (k - 1 + (v - ticks[k - 1]) / (ticks[k] - ticks[k - 1])) / 9;
+  useEffect(() => {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let id = 0,
+      last = performance.now(),
+      slow = 0;
+    function frame(t: number) {
+      const dt = Math.max(0, t - last);
+      last = t;
+      const diff = target.current - position.current;
+      const v = (position.current =
+        reduce || Math.abs(diff) < 0.005
+          ? target.current
+          : position.current + diff * (1 - Math.exp(-dt / 92)));
+      const k = ticks.findIndex((n) => n >= v);
+      const f =
+        k === 0
+          ? 0
+          : k < 0
+            ? 1
+            : (k - 1 + (v - ticks[k - 1]) / (ticks[k] - ticks[k - 1])) / 9;
+      number.current.textContent = v.toFixed(v >= 100 ? 1 : 2);
+      number.current.style.fontSize = v >= 1000 ? "14cqw" : "17cqw";
+      needle.current.setAttribute(
+        "transform",
+        "rotate(" + (148 + 244 * f) + " 240 228)",
+      );
+      trail.current.setAttribute("stroke-dasharray", f + " 1");
+      if (dt > 36 && ++slow > 4)
+        document.querySelector(".hero")?.classList.add("lightweight");
+      if (v !== target.current) id = requestAnimationFrame(frame);
+    }
+    frame(performance.now());
+    return () => cancelAnimationFrame(id);
+  }, [value, max]);
   return (
     <div className="dial">
       <svg viewBox="0 0 480 380">
@@ -182,12 +189,13 @@ export function Dial({ value, running, start, label, unit }) {
         <path
           d={arc(207)}
           pathLength="1"
-          strokeDasharray={f + " 1"}
+          ref={trail}
+          strokeDasharray="0 1"
           stroke="white"
           strokeWidth="3"
           fill="none"
         />
-        <g transform={"rotate(" + (148 + 244 * f) + " 240 228)"}>
+        <g ref={needle} transform="rotate(148 240 228)">
           <path
             d="M342 228 L439 222 458 228 439 234Z"
             fill="#a2fbff"
@@ -198,11 +206,8 @@ export function Dial({ value, running, start, label, unit }) {
       </svg>
       <div className="read">
         <div className="phase">{label}</div>
-        <div
-          className="number"
-          style={{ fontSize: v >= 1000 ? "14cqw" : "17cqw" }}
-        >
-          {v.toFixed(v >= 100 ? 1 : 2)}
+        <div className="number" ref={number}>
+          0.00
         </div>
         <div className="unit">{unit}</div>
       </div>
@@ -234,7 +239,9 @@ export function Chart({ s, events }: { s: Stats; events: Point[] }) {
                 : null,
           }))
         : events
-            .filter((e) => e.rate && e.phase === (kind === 2 ? "down" : "up"))
+            .filter(
+              (e) => e.rate != null && e.phase === (kind === 2 ? "down" : "up"),
+            )
             .map((e) => ({ ...e, p: e.rate }));
   const len = Math.ceil(list.length / zoom),
     end = Math.max(len, list.length - offset),
