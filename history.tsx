@@ -59,7 +59,7 @@ export function History({
       : [];
   function download(format) {
     if (format === "PDF") {
-      window.print();
+      if ((window as any).NexusAndroid) (window as any).NexusAndroid.printReport(); else window.print();
       return;
     }
     let url;
@@ -96,6 +96,12 @@ export function History({
       url = URL.createObjectURL(
         new Blob([format === "CSV" ? csv : JSON.stringify(items)]),
       );
+    }
+    if ((window as any).NexusAndroid) {
+      const reader = new FileReader();
+      reader.onload = () => (window as any).NexusAndroid.save(format, String(reader.result).split(",")[1]);
+      fetch(url).then(r=>r.blob()).then(blob=>reader.readAsDataURL(blob)).finally(()=>URL.revokeObjectURL(url));
+      return;
     }
     const link = document.createElement("a");
     link.download = "Nexus." + format.toLowerCase();

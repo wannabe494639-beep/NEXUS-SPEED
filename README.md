@@ -35,3 +35,9 @@ MODE=1 node check.mjs
 ```
 
 check.mjs verwendet ein frisches Chromium-Profil und echte lokale Übertragungen unter CDP-Drosselung. Ein Standardlauf bei 20/10 Mbit/s Limit und 40 ms konfigurierter Latenz lieferte 17,9/9,8 Mbit/s. Dies ist ein einzelner Funktionscheck, keine Kalibrierung. Die Browserbegrenzung definiert eine Obergrenze und garantiert keine konstante Datenrate. Reale Anschlussmessungen sollten mit unabhängiger Referenz und mehreren Servern validiert werden. Für reproduzierbare Vergleiche dasselbe Endgerät, dieselbe Serverwahl und denselben Modus verwenden und nur eine Netzwerkeinstellung pro Durchlauf variieren.
+
+## Android ab 8.0
+
+Die signierte APK unter releases/v1.0.1 enthält die Weboberfläche und erfordert ein aktuelles Android System WebView. Die Android-App misst über Cloudflare, das die öffentliche IP erhält. Auf das mobile Datenvolumen achten. Ein eigener Node-Server entfällt. Ausdrucke und Exporte verwenden die Android-Systemdialoge.
+
+Zum Eigenbau Node 24, JDK 21, Android SDK Platform 35, Build Tools 35.0.0 und zip installieren. Nach npm ci mit gesetzten Umgebungsvariablen ANDROID_HOME, KEYSTORE (eigene Signaturdatei) und KEY_PASS (Passwort) bash android/build.sh ausführen. Updates erfordern dieselbe Signatur und einen höheren versionCode.

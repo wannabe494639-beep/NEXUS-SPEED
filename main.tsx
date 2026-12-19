@@ -29,6 +29,8 @@ import { History } from "./history";
 import "@fontsource-variable/inter";
 import "@fontsource/orbitron/900.css";
 import "./style.css";
+const android = location.hostname === "appassets.androidplatform.net";
+const choices = android ? [servers[1]] : ["", ...servers];
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const headings = [
   "Speedtest",
@@ -48,7 +50,7 @@ function App() {
   const [page, P] = useState(0),
     [mode, M] = useState(1),
     [minutes, N] = useState(1),
-    [server, S] = useState(""),
+    [server, S] = useState(choices[0]),
     [config, C] = useState(JSON.parse(localStorage.config || "{}")),
     [run, R] = useState<Run>(),
     [runs, H] = useState<Run[]>([]),
@@ -274,7 +276,7 @@ function App() {
                       }
                     >
                       {i
-                        ? ["", ...servers].map((k) => (
+                        ? choices.map((k) => (
                             <option key={k} value={k}>
                               {serverName(k)}
                             </option>
@@ -445,8 +447,7 @@ function App() {
                 Mbit/s. Schnellere Anschlüsse können wesentlich mehr Daten
                 übertragen, bis zu ca.{" "}
                 {fmt(duration * (mode === 5 ? 1.25 : 2.5))} GB bei 10 Gbit/s je
-                Richtung, zuzüglich Nachlauf. Automatik prüft Nexus Host und
-                Cloudflare. Auf localhost wird Cloudflare bevorzugt.
+                Richtung, zuzüglich Nachlauf. {" "}{android ? "Android misst über Cloudflare. Bei mobilen Daten auf das Datenvolumen achten." : "Automatik prüft Nexus Host und Cloudflare. Auf localhost wird Cloudflare bevorzugt."}
               </p>
               <p>
                 HTTP-Laufzeiten inklusive Browser und Server. Paketverlust ist
@@ -513,7 +514,7 @@ function App() {
               ))}
             </select>
             <p>
-              Messserver · die Automatik vergleicht beide Endpunkte. Cloudflare
+              {android ? "Messserver für Android." : "Die Automatik vergleicht beide Endpunkte."} Cloudflare
               erhält dabei die öffentliche IP.
             </p>
             <select
@@ -521,7 +522,7 @@ function App() {
               value={server}
               onChange={(e) => changeServer(e.target.value)}
             >
-              {["", ...servers].map((k) => (
+              {choices.map((k) => (
                 <option key={k} value={k}>
                   {serverName(k)}
                 </option>
@@ -543,4 +544,4 @@ function App() {
   );
 }
 createRoot(document.querySelector("#root")).render(<App />);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
+if (!android && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
