@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { stats, quant, grade, advice } from "./model.ts";
+test("Median und interpoliertes P95", () => {
+  assert.equal(quant([12, 10, 20, 18]), 15);
+  assert.equal(quant([0, 100], 0.95), 95);
+  assert.ok(Number.isNaN(quant([])));
+});
+test("Grenzen der Qualitätsklassen", () => {
+  assert.deepEqual([0, 29, 30, 50, 70, 85, 95, 100].map(grade), [
+    "Critical",
+    "Critical",
+    "Poor",
+    "Moderate",
+    "Good",
+    "Excellent",
+    "Outstanding",
+    "Outstanding",
+  ]);
+});
+const idle = [10, 20, 10].map((p) => ({ p, phase: "idle" }));
+test("Latenz, Lastanstieg, Ausfälle und Jitter getrennt", () => {
+  const s = stats([
+    ...idle,
+    { p: 35, phase: "down" },
+    { p: 65, phase: "up" },
+    { p: null, phase: "up" },
+  ]);
+  assert.equal(s.bloat, 55);
+  assert.equal(s.jitter, 10);
+  assert.equal(s.lost, 1);
+  assert.equal(s.spikes.length, 1);
+  assert.ok(advice(s, {}).length >= 3);
+  assert.ok(s.scores.Gaming < stats(idle).scores.Gaming);
+});
+test("Kein Score ohne Messung", () => {
+  for (const n of Object.values(stats([]).scores)) assert.ok(Number.isNaN(n));
+});
+test("Zeitgewichteter Durchsatz und unabhängige Gaming-Eignung", () => {
+  const s = stats([
+    ...idle,
+    { phase: "down", mean: 50, dt: 1000 },
+    { phase: "down", mean: 150, dt: 3000 },
+  ]);
+  assert.equal(s.down, 125);
+  assert.equal(s.game(), stats(idle).game());
+});
