@@ -1,0 +1,20 @@
+name: Attach verified Android release v1.0.3
+on:
+  push:
+    branches: [publish-apk-v1.0.3]
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify and attach signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          curl -fsSL https://raw.githubusercontent.com/wannabe494639-beep/NEXUS-SPEED/7a51ebf4c4adbb18b66f4dcd4e0463d1953da7fa/releases/v1.0.3/NEXUS-SPEED-v1.0.3.apk -o NEXUS-SPEED-v1.0.3.apk
+          echo '54a9bc86939b5889f507f0b4e6fc11f0439d8430c9d3a37696f05b8838518580  NEXUS-SPEED-v1.0.3.apk' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          gh release upload v1.0.3 NEXUS-SPEED-v1.0.3.apk SHA256SUMS.txt -R wannabe494639-beep/NEXUS-SPEED
