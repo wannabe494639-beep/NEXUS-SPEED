@@ -63,8 +63,21 @@ function App() {
     [busy, B] = useState(false),
     [error, E] = useState(""),
     [settings, T] = useState(false),
+    [look, L] = useState(localStorage.nexusLook || "standard"),
+    [motion, Q] = useState(localStorage.nexusMotion !== "off"),
+    [compact, U] = useState(localStorage.nexusCompact === "on"),
+    [saved, V] = useState(localStorage.nexusSave !== "off"),
     [results, F] = useState([]),
     [online, O] = useState(navigator.onLine);
+  useEffect(() => {
+    document.documentElement.dataset.look = look;
+    document.documentElement.dataset.motion = motion ? "on" : "off";
+    document.documentElement.dataset.density = compact ? "compact" : "normal";
+    localStorage.nexusLook = look;
+    localStorage.nexusMotion = motion ? "on" : "off";
+    localStorage.nexusCompact = compact ? "on" : "off";
+    localStorage.nexusSave = saved ? "on" : "off";
+  }, [look, motion, compact, saved]);
   const worker = useRef<Worker>(null);
   useEffect(() => {
     values<Run>()
@@ -139,7 +152,7 @@ function App() {
         B(false);
         w.terminate();
         H((prev) => [r, ...prev]);
-        set(r.id, r).catch(() =>
+        if (saved) set(r.id, r).catch(() =>
           E("Ergebnis konnte nicht gespeichert werden."),
         );
       }
@@ -306,7 +319,7 @@ function App() {
                   ))}
                 </div>
               )}
-              <Waves running={busy} />
+              {motion && <Waves running={busy} />}
               <div className="controls">
                 {[0, 1].map((i) => (
                   <div className="control" key={i}>
@@ -632,6 +645,18 @@ function App() {
                 <X />
               </button>
             </div>
+            <h3>Darstellung</h3>
+            <label>Design<select value={look} onChange={(e) => L(e.target.value)}>
+              <option value="standard">Nexus Standard</option>
+              <option value="violet">Violett</option>
+              <option value="ember">Glut</option>
+              <option value="mint">Mint</option>
+            </select></label>
+            <label className="settingCheck"><input type="checkbox" checked={motion} onChange={(e) => Q(e.target.checked)} /> Hintergrundanimationen</label>
+            <label className="settingCheck"><input type="checkbox" checked={compact} onChange={(e) => U(e.target.checked)} /> Kompakte Abstände</label>
+            <h3>Messung und Daten</h3>
+            <label className="settingCheck"><input type="checkbox" checked={saved} onChange={(e) => V(e.target.checked)} /> Abgeschlossene Tests lokal speichern</label>
+            <p>Bei ausgeschalteter Speicherung bleiben bestehende Ergebnisse erhalten.</p>
             <p>Standard für diesen Test</p>
             <select
               disabled={busy}

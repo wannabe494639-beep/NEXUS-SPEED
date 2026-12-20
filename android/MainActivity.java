@@ -9,6 +9,8 @@ import android.print.PrintManager;
 import android.util.Base64;
 import android.webkit.*;
 import android.widget.Toast;
+import android.view.WindowInsets;
+import android.view.Window;
 import java.io.*;
 
 public class MainActivity extends Activity {
@@ -18,6 +20,9 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        getWindow().setStatusBarColor(Color.rgb(7,10,18));
+        getWindow().setNavigationBarColor(Color.rgb(7,10,18));
+        getWindow().getDecorView().setSystemUiVisibility(0);
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(7,10,18));
         if (android.os.Build.VERSION.SDK_INT >= 35) {

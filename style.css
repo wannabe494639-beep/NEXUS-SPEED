@@ -1045,3 +1045,15 @@ a {
     padding: 14px;
   }
 }
+html[data-look="violet"]{filter:hue-rotate(43deg)}
+html[data-look="ember"]{filter:hue-rotate(165deg)}
+html[data-look="mint"]{filter:hue-rotate(315deg)}
+html[data-motion="off"] .streams,html[data-motion="off"] .node{display:none}
+html[data-motion="off"] *{animation:none!important}
+html[data-density="compact"] main{padding-top:12px}
+html[data-density="compact"] section{margin-bottom:10px}
+.overlay{overflow-y:auto;align-items:start;padding-top:max(24px,env(safe-area-inset-top))}
+.overlay section{max-height:calc(100dvh - 48px);overflow-y:auto;margin:auto}
+.settingCheck{display:flex;align-items:center;gap:12px;margin:12px 0}
+.settingCheck input{width:18px;height:18px}
+@media(max-width:540px){header .shell{padding-top:max(15px,env(safe-area-inset-top))}}
